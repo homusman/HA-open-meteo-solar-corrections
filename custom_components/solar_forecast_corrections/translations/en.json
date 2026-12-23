@@ -213,9 +213,9 @@
     "historical_forecast_unit": {
       "options": {
         "source": "Use current source unit (unchanged historical units required)",
-        "Wh": "Wh",
-        "kWh": "kWh",
-        "MWh": "MWh"
+        "wh": "Wh",
+        "kwh": "kWh",
+        "mwh": "MWh"
       }
     }
   }

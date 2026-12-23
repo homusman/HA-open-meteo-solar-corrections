@@ -52,7 +52,7 @@ def settings_schema(values=None):
     fields[vol.Required("historical_forecast_unit", default=values.get("historical_forecast_unit", "source"))] = (
         selector.SelectSelector(
             selector.SelectSelectorConfig(
-                options=["source", "Wh", "kWh", "MWh"], translation_key="historical_forecast_unit"
+                options=["source", "wh", "kwh", "mwh"], translation_key="historical_forecast_unit"
             )
         )
     )

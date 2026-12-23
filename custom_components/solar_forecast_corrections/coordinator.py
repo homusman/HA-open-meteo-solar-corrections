@@ -143,7 +143,7 @@ class SolarCoordinator(DataUpdateCoordinator[Result]):
             if source and (state := self.hass.states.get(source)):
                 unit = state.attributes.get("unit_of_measurement")
             configured_unit = self.entry.options.get("historical_forecast_unit", "source")
-            unit = unit if configured_unit == "source" else configured_unit
+            unit = unit if configured_unit == "source" else {"wh": "Wh", "kwh": "kWh", "mwh": "MWh"}[configured_unit]
             start = bounds(self._history_day - timedelta(days=int(self.settings.daily_lookback_days)), tz)[0]
             predictions, actuals, guards, baseline = await get_instance(self.hass).async_add_executor_job(
                 _history_sync, self.hass, inputs, source, start, now, tz, unit
