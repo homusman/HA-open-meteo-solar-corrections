@@ -41,7 +41,7 @@ class Settings:
     minimum_factor: float = 0.05
     maximum_factor: float = 1.25
     capacity_kw: float = 0
-    forecast_hours: float = 24
+    forecast_hours: float = 48
     max_production_age_minutes: float = 5
     max_forecast_age_minutes: float = 120
     max_sample_gap_minutes: float = 5

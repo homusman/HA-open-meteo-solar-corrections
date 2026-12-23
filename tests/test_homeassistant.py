@@ -49,7 +49,7 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.attrs = {
             "unit_of_measurement": "kW",
             "forecast": [
-                {"time": (self.now + timedelta(minutes=15 * n)).isoformat(), "value": 2.0} for n in range(193)
+                {"time": (self.now + timedelta(minutes=15 * n)).isoformat(), "value": 2.0} for n in range(289)
             ],
         }
         self.hass.states.async_set(self.forecast, "2", self.attrs)
@@ -218,3 +218,33 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
     def test_forms_serialize_for_the_real_home_assistant_ui(self):
         for schema in (settings_schema(), inputs_schema()):
             self.assertTrue(voluptuous_serialize.convert(schema, custom_serializer=cv.custom_serializer))
+
+    async def test_reconfigure_changes_inputs_and_clears_optional_guard(self):
+        guard = "input_boolean.solar_curtailed"
+        self.hass.states.async_set(guard, "off")
+        entry = await self.add_entry(data={FORECASTS: [self.forecast], ACTUAL: self.production, BLOCK: guard})
+        identity = self.entity_id(entry, "corrected")
+        self.hass.states.async_set("sensor.replacement_production", "1", {"unit_of_measurement": "kW"})
+        result = await self.hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+        )
+        result = await self.hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"name": "Renamed roof", FORECASTS: [self.forecast], ACTUAL: "sensor.replacement_production"},
+        )
+        self.assertEqual(result["type"], "abort")
+        self.assertEqual(result["reason"], "reconfigure_successful")
+        await self.hass.async_block_till_done()
+        self.assertEqual(entry.data[ACTUAL], "sensor.replacement_production")
+        self.assertIsNone(entry.data[BLOCK])
+        self.assertEqual(self.entity_id(entry, "corrected"), identity)
+
+    async def test_a_short_guard_pulse_breaks_evidence_before_refresh(self):
+        guard = "input_boolean.solar_curtailed"
+        self.hass.states.async_set(guard, "off")
+        entry = await self.add_entry(data={FORECASTS: [self.forecast], ACTUAL: self.production, BLOCK: guard})
+        c = entry.runtime_data
+        self.assertIsNotNone(c.learner.previous)
+        with patch.object(c, "async_request_refresh", new_callable=AsyncMock):
+            await c._changed(Event("state_changed", {"entity_id": guard}))
+        self.assertIsNone(c.learner.previous)

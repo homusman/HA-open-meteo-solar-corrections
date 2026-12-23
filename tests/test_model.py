@@ -22,7 +22,7 @@ def flat(kw=2, hours=48):
 
 class ModelTests(unittest.TestCase):
     def setUp(self):
-        self.s = m.Settings()
+        self.s = m.Settings(forecast_hours=24)
         self.l = m.Learner()
 
     def observe(self, minute, actual=0.6, eligible=True):
@@ -167,4 +167,4 @@ class ModelTests(unittest.TestCase):
                 m.Settings.from_options(options)
         with self.assertRaises(ValueError):
             m.parse_forecast({"solar_forecast_corrections": "self", "watts": {NOW.isoformat(): 1}}, self.s)
-        self.assertEqual(m.Settings.from_options({}).forecast_hours, 24)
+        self.assertEqual(m.Settings.from_options({}).forecast_hours, 48)

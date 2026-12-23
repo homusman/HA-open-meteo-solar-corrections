@@ -17,7 +17,7 @@ Requires Home Assistant 2026.1.1 or newer. Release checks cover 2026.1.1 and 202
 ## Select the right inputs
 
 - For **Open-Meteo**, choose the unit's daily energy forecast sensors that expose a `watts` attribute: today, tomorrow and later days as needed. Their energy state is not used; the power forecast in their attributes is. Do not select the “power now” sensor if it has no forecast attribute.
-- Supply enough days to cover the configured horizon from **now**. A 24-hour horizon generally needs today and tomorrow. A 48-hour horizon generally needs today, tomorrow and day two. Missing days and large gaps make the output unavailable; unknown future solar is never silently replaced with zero.
+- Supply enough days to cover the configured horizon from **now**, and set this at least as long as HAEO's horizon (default 48 hours). A 24-hour horizon generally needs today and tomorrow. A 48-hour horizon generally needs today, tomorrow and day two. Missing days and large gaps make the output unavailable; unknown future solar is never silently replaced with zero.
 - The **production sensor** must be gross solar production for the same unit, in W or kW. Do not use grid export, household load, battery power, or hybrid inverter AC output that includes battery discharge. Match the forecast's physical measurement basis and upstream efficiency settings.
 - Open-Meteo `watts` timestamps use a configurable **+15-minute offset** by default, matching the HAEO Homusman Open-Meteo adapter. Set it to 0 when your upstream version already labels the actual instant. Generic `{forecast: [{time, value}]}` power inputs must use offset-aware timestamps and linear interpolation; those points are not shifted.
 - Each physical production sensor can have one entry. Use **Reconfigure** to change inputs and **Configure** to tune parameters. Entity registry identities keep registered input renames working.
@@ -56,7 +56,7 @@ This is an input correction, so HAEO's optimiser and retained-plan feasibility e
 | Small-difference deadband | 0.1 kW | Treats smaller discrepancies as neutral evidence. |
 | Lowest / highest learned multiplier | 0.05 / 1.25 | Bounds the learned ratio. Set highest to 1 to allow reductions only. |
 | Maximum corrected output | 0 (off) | Optional physical kW cap while correction is enabled. |
-| Required forecast coverage | 24 h | Output horizon; source sensors must cover it in full. |
+| Required forecast coverage | 48 h | Output horizon; source sensors must cover it in full. |
 | Maximum production reading age | 5 min | Stale measured power stops learning, rather than becoming zero. |
 | Maximum forecast report age | 120 min | Stale source entities make forecasts unavailable. This checks HA report age, not weather-model issue time. |
 | Longest continuous evidence gap | 5 min | No learning is inferred across a longer gap or a restart. |
