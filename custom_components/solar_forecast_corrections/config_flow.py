@@ -8,8 +8,9 @@ from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from .const import ACTUAL, BLOCK, DOMAIN, FORECASTS
+from .const import ACTUAL, BLOCK, COUNTER_TYPE, DOMAIN, ENERGY, FORECASTS, HISTORY_FORECAST
 from .coordinator import resolve_inputs
+from .daily import energy_kwh
 from .model import RANGES, Settings, parse_forecast, power_kw
 
 
@@ -34,13 +35,61 @@ def inputs_schema(values=None):
 def settings_schema(values=None):
     values = {**asdict(Settings()), **(values or {})}
     fields = {
-        vol.Required(key, default=values[key]): selector.BooleanSelector() for key in ("enabled", "learning_enabled")
+        vol.Required(key, default=values[key]): selector.BooleanSelector()
+        for key in ("enabled", "learning_enabled", "daily_enabled")
     }
     for key, (minimum, maximum) in RANGES.items():
         fields[vol.Required(key, default=values[key])] = selector.NumberSelector(
             selector.NumberSelectorConfig(min=minimum, max=maximum, step="any", mode=selector.NumberSelectorMode.BOX)
         )
+    for key in (ENERGY, HISTORY_FORECAST):
+        fields[vol.Optional(key, description={"suggested_value": values.get(key)})] = selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="sensor")
+        )
+    fields[vol.Required(COUNTER_TYPE, default=values.get(COUNTER_TYPE, "daily"))] = selector.SelectSelector(
+        selector.SelectSelectorConfig(options=["daily", "total"], translation_key="energy_counter_type")
+    )
+    fields[vol.Required("historical_forecast_unit", default=values.get("historical_forecast_unit", "source"))] = (
+        selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=["source", "Wh", "kWh", "MWh"], translation_key="historical_forecast_unit"
+            )
+        )
+    )
     return vol.Schema(fields)
+
+
+def daily_options(hass, values, previous=None):
+    saved = {
+        **asdict(Settings.from_options(values)),
+        ENERGY: values.get(ENERGY),
+        HISTORY_FORECAST: values.get(HISTORY_FORECAST),
+        COUNTER_TYPE: values.get(COUNTER_TYPE, "daily"),
+        "historical_forecast_unit": values.get("historical_forecast_unit", "source"),
+    }
+    if saved[COUNTER_TYPE] not in ("daily", "total") or saved["historical_forecast_unit"] not in (
+        "source",
+        "Wh",
+        "kWh",
+        "MWh",
+    ):
+        raise ValueError("Invalid energy history settings")
+    identities = dict((previous or {}).get("registry_ids", {}))
+    registry = er.async_get(hass)
+    for key in (ENERGY, HISTORY_FORECAST):
+        entity_id = saved[key]
+        if not entity_id:
+            continue
+        entity = registry.async_get(entity_id)
+        state = hass.states.get(entity_id)
+        if (entity and entity.platform == DOMAIN) or (state and state.attributes.get("solar_forecast_corrections")):
+            raise ValueError("Choose original energy inputs, not correction outputs")
+        if entity:
+            identities[entity_id] = entity.id
+        if state and state.state not in ("unknown", "unavailable"):
+            energy_kwh(state.state, state.attributes.get("unit_of_measurement"))
+    saved["registry_ids"] = identities
+    return saved
 
 
 def validate_inputs(hass, values):
@@ -95,11 +144,11 @@ class SolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             try:
-                settings = Settings.from_options(user_input)
+                options = daily_options(self.hass, user_input)
             except (ValueError, TypeError, OverflowError):
                 errors["base"] = "invalid_settings"
             else:
-                return self.async_create_entry(title=self._inputs["name"], data=self._inputs, options=asdict(settings))
+                return self.async_create_entry(title=self._inputs["name"], data=self._inputs, options=options)
         return self.async_show_form(step_id="parameters", data_schema=settings_schema(user_input), errors=errors)
 
     async def async_step_reconfigure(self, user_input=None):
@@ -131,11 +180,11 @@ class SolarOptionsFlow(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             try:
-                settings = Settings.from_options(user_input)
+                options = daily_options(self.hass, user_input, dict(self.config_entry.options))
             except (ValueError, TypeError, OverflowError):
                 errors["base"] = "invalid_settings"
             else:
-                return self.async_create_entry(title="", data=asdict(settings))
+                return self.async_create_entry(title="", data=options)
         return self.async_show_form(
             step_id="init", data_schema=settings_schema(user_input or dict(self.config_entry.options)), errors=errors
         )

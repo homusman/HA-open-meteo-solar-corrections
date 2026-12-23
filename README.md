@@ -34,9 +34,12 @@ When blocked, no new low-production evidence is learned; any existing correction
 | --- | --- |
 | **Corrected solar forecast** | Main kW sensor with a normalized `forecast` attribute for HAEO |
 | **Original solar forecast** | Same normalized times, upstream values, for comparison |
-| **Correction multiplier** | Current short-term multiplier; 1 means neutral |
+| **Correction multiplier** | Applied current multiplier (daily × residual short-term, including output cap); numeric measurement statistics |
 | **Correction status** | Learning, warm-up, low solar, inhibited or unavailable reason |
-| **Corrected forecast energy** | Integral over the configured forecast horizon; not a lifetime counter |
+| **Corrected forecast horizon energy** | Integral from now over the configured rolling horizon (48 h by default), not one calendar day |
+| **Corrected energy today / tomorrow / in N days** | Calendar-day energy for each supplied day; Today uses actual-plus-remaining when configured |
+| **Daily energy multiplier / Daily calibration** | Applied daily factor, comparable sample counts, lead-day model status and forecast/actual correlation |
+| **Daily correction enabled** | Opt-in application of completed-day calibration; defaults off |
 | **Correction enabled** | Persistent bypass: off publishes the original forecast exactly |
 | **Learning enabled** | Persistent pause: off stops new learning and lets saved evidence expire |
 
@@ -67,10 +70,33 @@ Example: expected production is 2 kW and actual stays at 0.6 kW. Their ratio is 
 
 ## Limits, recovery and privacy
 
-- This release addresses **short-term mismatch**. It does not forecast cloud motion, learn daily-energy uncertainty, guarantee an evening battery reserve, or solve tomorrow's weather errors. A clear patch now is not evidence that the whole day will be sunny.
+- Short-term correction addresses live mismatch. Optional daily calibration learns historical energy bias; it is not a probabilistic weather model, cloud-motion forecast or guarantee of an evening battery reserve. A clear patch now is not evidence that the whole day will be sunny.
 - A valid zero is different from an unavailable reading. Blocked, missing, stale and low-light samples break the learning chain. New samples are never applied retroactively to an unobserved gap.
 - Recent scalar bias is saved locally per entry. Restarts require fresh observations before learning resumes. Stale, future-dated or corrupt saved evidence is discarded. Changes to the inputs or numeric tuning reset the learned identity.
-- Forecast arrays remain live for HAEO but are excluded from Recorder attributes. There are no growing history archives, API keys, direct provider requests or actuator service calls. Diagnostic downloads contain tuning and numerical health, not entity names, source identifiers or full forecasts.
+- Forecast arrays remain live for HAEO but are excluded from Recorder attributes. There are no unbounded archives, API keys, direct provider requests or actuator service calls. Daily learning keeps a bounded local record of raw forecast snapshots and completed-day energy. Diagnostic downloads contain tuning and numerical health, not entity names, source identifiers or full forecasts.
 - To undo: turn **Correction enabled** off for a true original-forecast pass-through, or select the original input in HAEO. Before removing the integration, restore HAEO's original sources. Delete the unit's integration entry to remove its entities; remove its stored evidence only while HA is stopped if doing a manual full cleanup.
+
+## Daily energy calibration (v0.2)
+
+The rolling forecast contains all points up to the configured horizon, using the selected today/tomorrow/later-day inputs. **Short-term evidence affects only its projection window (3 hours by default)**; it does not scale the whole multi-day horizon. Daily calibration is a separate opt-in model trained on completed days.
+
+Open **Configure** for each unit:
+
+1. Select its **production energy counter**. It can be a daily-reset counter (resetting at local midnight) or a lifetime counter; choose the matching type. Its Recorder statistic must have energy `sum` data. Hourly data is required across the entire day; incomplete days are skipped rather than assigned zero production.
+2. The original **forecast-today energy** sensor is inferred from the selected Open-Meteo input whose `watts` keys belong to today. You can override it explicitly. Do not use a corrected forecast, remaining-today forecast, hourly energy sensor, or another solar unit.
+3. Historical imports read numeric Recorder state history, which may be limited to Recorder's retention period even when actual generation has long-term statistics. Choose the history unit explicitly if it differed from today's sensor unit. The default `source` assumes unchanged units throughout that imported history.
+4. Enable **Apply daily energy calibration** when the inputs and historical pairs look coherent. It stays neutral until enough comparable days exist (default 5). You can collect raw snapshots before enabling application; global correction/learning controls still govern collection.
+
+New raw snapshots use the first complete forecast available between local midnight and the configurable cutoff (default 04:00; choose before local sunrise). They are fixed once captured, so later revisions cannot replace the prediction being evaluated. Historical Today backfill uses the first recorded value in that same early window; missing early readings are not replaced with a late-day forecast.
+
+Daily fitting compares days with similar **predicted daily energy**, weighted toward recent days. This is a practical proxy for separating lower-energy cloudy forecasts from high-energy sunny ones; it does not directly measure cloud cover. A neutral prior limits changes when evidence is scarce, and configurable minimum/maximum daily multipliers bound the result. Forecast/actual Pearson correlation and sample counts are exposed in **Daily calibration** attributes; correlation alone does not validate a forecast.
+
+Each forecast lead learns separately: early same-day forecasts train Today; snapshots made one day ahead train Tomorrow; and so on. The existing Today history cannot honestly reconstruct what yesterday's Tomorrow forecast said. Later lead models therefore remain at 1 until sufficient new snapshots have completed. A few hours of live production never train an entire future-day multiplier.
+
+The short-term learner compares actual power with the **daily-calibrated baseline**, preventing the same shortfall from being discounted twice. The applied **Correction multiplier** is the resulting current output/raw ratio; attributes also show the residual short-term and daily factors.
+
+Daily energy sensors follow supplied calendar dates, independently of the rolling output's cutoff. With three Open-Meteo day inputs you normally get Today, Tomorrow and In 2 days. A generic source containing several days can expose several daily sensors too. Incomplete days are unavailable. Today is `measured production so far + corrected remaining production` when the energy input is usable; otherwise it is labelled `forecast_only`. Attributes include the date, basis, raw energy, remaining energy, actual energy and day length (including DST). These are forecasts, not cumulative Energy-dashboard counters.
+
+Daily history is bounded to the chosen window (default 60 days, maximum 180). Curtailment/fault days and unknown historical guard coverage are excluded. Scalar short-term evidence and completed-day evidence are isolated per solar unit. Numeric tuning can be changed without rewriting past raw snapshots; changing sources or snapshot timing resets the affected daily evidence.
 
 See [architecture and test matrix](docs/architecture.md), [operator runbook](docs/operator-runbook.md), and [release notes](docs/release-notes.md).

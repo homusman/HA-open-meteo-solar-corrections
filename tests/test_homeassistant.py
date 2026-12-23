@@ -22,7 +22,14 @@ if HA_AVAILABLE:
     from homeassistant.util import dt as dt_util
 
     from custom_components.solar_forecast_corrections.config_flow import inputs_schema, settings_schema
-    from custom_components.solar_forecast_corrections.const import ACTUAL, BLOCK, DOMAIN, FORECASTS
+    from custom_components.solar_forecast_corrections.const import (
+        ACTUAL,
+        BLOCK,
+        DOMAIN,
+        ENERGY,
+        FORECASTS,
+        HISTORY_FORECAST,
+    )
     from custom_components.solar_forecast_corrections.diagnostics import async_get_config_entry_diagnostics
     from custom_components.solar_forecast_corrections.model import Settings
 
@@ -248,3 +255,67 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(c, "async_request_refresh", new_callable=AsyncMock):
             await c._changed(Event("state_changed", {"entity_id": guard}))
         self.assertIsNone(c.learner.previous)
+
+    async def test_factor_supports_statistics_and_daily_entities_are_calendar_based(self):
+        entry = await self.add_entry()
+        factor = self.hass.states.get(self.entity_id(entry, "factor"))
+        self.assertEqual(factor.attributes["state_class"], "measurement")
+        self.assertIsInstance(float(factor.state), float)
+        registry = er.async_get(self.hass)
+        tomorrow = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_day_1")
+        self.assertIsNotNone(tomorrow)
+        state = self.hass.states.get(tomorrow)
+        self.assertAlmostEqual(float(state.state), 48)
+        self.assertEqual(state.attributes["basis"], "forecast_only")
+        self.assertEqual(state.attributes["day_hours"], 24)
+
+    async def test_energy_counter_gives_today_actual_plus_remaining_without_hardware_calls(self):
+        counter = "sensor.solar_daily_energy"
+        self.hass.states.async_set(counter, "8000", {"unit_of_measurement": "Wh", "device_class": "energy"})
+        entry = await self.add_entry(options={ENERGY: counter, "energy_counter_type": "daily"})
+        today = self.hass.states.get(
+            er.async_get(self.hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_day_0")
+        )
+        self.assertEqual(today.attributes["actual_so_far_kwh"], 8)
+        self.assertEqual(today.attributes["basis"], "actual_plus_remaining")
+        self.assertAlmostEqual(float(today.state), 8 + today.attributes["remaining_energy_kwh"])
+        self.assertFalse(entry.runtime_data.settings.daily_enabled)
+        switch = self.entity_id(entry, "daily_enabled", "switch")
+        self.assertEqual(self.hass.states.get(switch).state, "off")
+
+    async def test_daily_recorder_import_reads_energy_history_and_never_calls_services(self):
+        entry = await self.add_entry()
+        c = entry.runtime_data
+        reference = "sensor.original_forecast_today_energy"
+        self.hass.states.async_set(reference, "10", {"unit_of_measurement": "kWh"})
+        inputs = {
+            FORECASTS: [self.forecast],
+            ACTUAL: self.production,
+            BLOCK: None,
+            ENERGY: "sensor.solar_energy",
+            HISTORY_FORECAST: reference,
+        }
+        now = dt_util.utcnow()
+        predictions = []
+        actuals = {}
+        for n in range(1, 7):
+            at = now.replace(hour=1, minute=0, second=0, microsecond=0) - timedelta(days=n)
+            predictions.append((at, 10))
+            actuals[at.date().isoformat()] = 6
+        execute = AsyncMock(return_value=(predictions, actuals, None, 100))
+        from types import SimpleNamespace
+
+        with (
+            patch(
+                "homeassistant.components.recorder.get_instance",
+                return_value=SimpleNamespace(async_add_executor_job=execute),
+            ),
+            patch.object(c, "async_request_refresh", new_callable=AsyncMock),
+            patch.object(type(self.hass.services), "async_call", new_callable=AsyncMock) as calls,
+        ):
+            await c._refresh_history(inputs, now)
+            calls.assert_not_awaited()
+        execute.assert_awaited_once()
+        self.assertEqual(len(c.archive.actuals), 6)
+        self.assertEqual(len(c.archive.forecasts), 6)
+        self.assertEqual(c._midnight_counter, 100)

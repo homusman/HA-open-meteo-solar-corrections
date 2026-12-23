@@ -7,7 +7,9 @@ from .const import DOMAIN
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities(SolarSwitch(entry.runtime_data, entry, key) for key in ("enabled", "learning_enabled"))
+    async_add_entities(
+        SolarSwitch(entry.runtime_data, entry, key) for key in ("enabled", "learning_enabled", "daily_enabled")
+    )
 
 
 class SolarSwitch(CoordinatorEntity, SwitchEntity):

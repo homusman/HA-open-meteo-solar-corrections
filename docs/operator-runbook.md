@@ -23,3 +23,14 @@
 Turn the unit's **Correction enabled** switch off. The output then exactly matches the normalized original forecast, including bypassing the optional corrected-output cap. If the integration itself cannot load, choose the original forecast directly in HAEO. Neither step writes to an inverter. Use the inverter/dispatch controller's independent controls for hardware faults.
 
 Before uninstalling, restore original inputs in HAEO. An older release can be downloaded through HACS if needed. Numeric tuning and input changes invalidate prior learned evidence; expired/corrupt evidence is ignored and restarts warm up again. The local storage key is `solar_forecast_corrections.<entry_id>`; do not edit Home Assistant storage while it is running.
+
+
+## Daily correction setup
+
+Open Configure and select the same unit's production energy counter and its type (local-midnight daily reset or lifetime total). Review the inferred Open-Meteo Today energy reference, or provide an original forecast-today energy override. Its Recorder numeric history must use the selected historical unit consistently. Actual production needs complete hourly sum statistics; missing days and late-only forecasts cannot be backfilled.
+
+Check Daily calibration attributes for each lead date: sample count, effective support, correlation and model status. Daily correction starts off. Enable it when the pairings are credible; the model remains neutral until it has enough comparable completed days (five by default). Tomorrow and later groups need their own historical snapshots, so their initial warm-up can take several days. The local snapshot cutoff must precede sunrise at your site.
+
+The rolling horizon energy can be much larger than a daily figure. Use Corrected energy today/tomorrow/in N days for calendar totals and inspect the date/basis attributes. Today's actual-plus-remaining basis is available only with a trustworthy counter; otherwise it is forecast-only. A lifetime counter requires a valid midnight baseline, refreshed after each local day change.
+
+To bypass daily calibration alone, turn Daily correction enabled off. To bypass both layers, turn Correction enabled off. Changing generation hardware or forecast inputs invalidates matching evidence. Keep curtailment/fault guards configured; an unguarded valid zero is not distinguishable from real low production.

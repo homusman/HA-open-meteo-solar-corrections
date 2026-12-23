@@ -23,6 +23,14 @@ RANGES = {
     "max_sample_gap_minutes": (1, 30),
     "max_forecast_gap_minutes": (15, 180),
     "open_meteo_offset_minutes": (-60, 60),
+    "daily_lookback_days": (7, 180),
+    "daily_min_samples": (3, 30),
+    "daily_prior_days": (0, 30),
+    "daily_similarity_fraction": (0.1, 1),
+    "daily_half_life_days": (3, 90),
+    "daily_min_factor": (0.1, 1),
+    "daily_max_factor": (1, 2),
+    "daily_capture_hour": (1, 8),
 }
 
 
@@ -32,6 +40,7 @@ class Settings:
 
     enabled: bool = True
     learning_enabled: bool = True
+    daily_enabled: bool = False
     fall_minutes: float = 10
     rise_minutes: float = 30
     projection_hours: float = 3
@@ -47,6 +56,14 @@ class Settings:
     max_sample_gap_minutes: float = 5
     max_forecast_gap_minutes: float = 90
     open_meteo_offset_minutes: float = 15
+    daily_lookback_days: float = 60
+    daily_min_samples: float = 5
+    daily_prior_days: float = 3
+    daily_similarity_fraction: float = 0.3
+    daily_half_life_days: float = 30
+    daily_min_factor: float = 0.25
+    daily_max_factor: float = 1.1
+    daily_capture_hour: float = 4
 
     @classmethod
     def from_options(cls, options):
@@ -54,13 +71,15 @@ class Settings:
         for key in values:
             if key not in options:
                 continue
-            if key in ("enabled", "learning_enabled"):
+            if key in ("enabled", "learning_enabled", "daily_enabled"):
                 if not isinstance(options[key], bool):
                     raise ValueError(f"Invalid {key}")
                 values[key] = options[key]
             else:
                 value = number(options[key])
                 low, high = RANGES[key]
+                if key in ("daily_capture_hour", "daily_min_samples", "daily_lookback_days") and not value.is_integer():
+                    raise ValueError(f"{key} must be a whole number")
                 if not low <= value <= high:
                     raise ValueError(f"Invalid {key}")
                 values[key] = value
@@ -238,7 +257,7 @@ class Learner:
             return
 
 
-def corrected_forecast(points, now, factor, settings):
+def corrected_forecast(points, now, factor, settings, daily_factor_at=None):
     """Bound output size and preserve raw knots and the weather curve's shape."""
     end = now + timedelta(hours=settings.forecast_hours)
     times = {now, end, *[p.at for p in points if now < p.at < end]}
@@ -254,7 +273,8 @@ def corrected_forecast(points, now, factor, settings):
         value = value_at(points, at)
         lead_hours = (at - now).total_seconds() / 3600
         weight = max(0, 1 - lead_hours / settings.projection_hours) if settings.enabled else 0
-        adjusted = value * (1 + (factor - 1) * weight)
+        daily_factor = daily_factor_at(at) if daily_factor_at and settings.daily_enabled and settings.enabled else 1.0
+        adjusted = value * daily_factor * (1 + (factor - 1) * weight)
         if settings.capacity_kw > 0:
             adjusted = min(adjusted, settings.capacity_kw)
         # Disabled means a true pass-through, including a configured output cap.

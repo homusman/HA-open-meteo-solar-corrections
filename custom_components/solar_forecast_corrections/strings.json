@@ -37,7 +37,20 @@
           "max_forecast_age_minutes": "Maximum forecast entity report age (minutes)",
           "max_sample_gap_minutes": "Longest continuous evidence gap (minutes)",
           "max_forecast_gap_minutes": "Largest allowed forecast point gap (minutes)",
-          "open_meteo_offset_minutes": "Open-Meteo timestamp offset (minutes)"
+          "open_meteo_offset_minutes": "Open-Meteo timestamp offset (minutes)",
+          "daily_enabled": "Apply daily energy calibration",
+          "daily_lookback_days": "Daily history window (days)",
+          "daily_min_samples": "Minimum comparable completed days",
+          "daily_prior_days": "Neutral prior strength (equivalent days)",
+          "daily_similarity_fraction": "Similarity bandwidth / predicted energy",
+          "daily_half_life_days": "Historical weight half-life (days)",
+          "daily_min_factor": "Minimum daily multiplier",
+          "daily_max_factor": "Maximum daily multiplier",
+          "daily_capture_hour": "Latest early snapshot hour (local)",
+          "production_energy_entity": "This unit's production energy counter (optional)",
+          "historical_forecast_entity": "Historical forecast-today energy (optional override)",
+          "energy_counter_type": "Production energy counter type",
+          "historical_forecast_unit": "Unit of Recorder forecast history"
         },
         "data_description": {
           "fall_minutes": "A sustained shortfall closes about 63% of the distance to its target multiplier in this time. Brief clouds have less effect.",
@@ -50,7 +63,17 @@
           "forecast_hours": "All selected day sensors must cover now through this horizon without large gaps. Include later-day sensors as needed.",
           "open_meteo_offset_minutes": "Default +15 matches the HAEO Open-Meteo adapter. Set 0 if your upstream watts timestamps already represent the actual instant. Normalized forecast lists are never shifted.",
           "max_forecast_age_minutes": "Checks the HA entity report timestamp, not the weather model issue time.",
-          "max_sample_gap_minutes": "No learning is inferred across longer gaps or restarts."
+          "max_sample_gap_minutes": "No learning is inferred across longer gaps or restarts.",
+          "daily_enabled": "Off initially. Apply only after enough comparable completed-day pairs exist. Today, tomorrow and later lead-day models learn separately.",
+          "daily_lookback_days": "Bounded archive and Recorder query window. Forecast numeric state history may be shorter than production long-term statistics.",
+          "daily_min_samples": "Daily multiplier stays 1 until this many comparable, complete, unblocked days are available.",
+          "daily_prior_days": "Shrinks the learned adjustment toward 1 while evidence is limited. Larger values are more conservative about changing the forecast.",
+          "daily_similarity_fraction": "Compare target days with similar predicted daily energy; this helps keep accurate sunny days separate from lower-energy cloudy days. It is a proxy, not a measured cloud class.",
+          "daily_capture_hour": "Only the first raw forecast available before this local hour is saved per forecast lead. Set before local sunrise; later revisions cannot replace it.",
+          "production_energy_entity": "Select this unit's daily-reset or lifetime generation counter, in Wh/kWh/MWh. Recorder must have complete hourly sum statistics for daily training.",
+          "historical_forecast_entity": "Normally inferred from the selected Open-Meteo Today sensor. Override with the original forecast-today energy sensor, not a corrected or remaining-energy sensor.",
+          "historical_forecast_unit": "Recorder backfill reads small numeric states. Source assumes the history used the current source unit throughout; choose an explicit unit if needed. New snapshots always use normalized curve energy.",
+          "energy_counter_type": "Daily must reset at local midnight; total is a lifetime counter. A total counter needs Recorder's midnight baseline to show actual-plus-remaining energy today."
         }
       },
       "reconfigure": {
@@ -100,7 +123,20 @@
           "max_forecast_age_minutes": "Maximum forecast entity report age (minutes)",
           "max_sample_gap_minutes": "Longest continuous evidence gap (minutes)",
           "max_forecast_gap_minutes": "Largest allowed forecast point gap (minutes)",
-          "open_meteo_offset_minutes": "Open-Meteo timestamp offset (minutes)"
+          "open_meteo_offset_minutes": "Open-Meteo timestamp offset (minutes)",
+          "daily_enabled": "Apply daily energy calibration",
+          "daily_lookback_days": "Daily history window (days)",
+          "daily_min_samples": "Minimum comparable completed days",
+          "daily_prior_days": "Neutral prior strength (equivalent days)",
+          "daily_similarity_fraction": "Similarity bandwidth / predicted energy",
+          "daily_half_life_days": "Historical weight half-life (days)",
+          "daily_min_factor": "Minimum daily multiplier",
+          "daily_max_factor": "Maximum daily multiplier",
+          "daily_capture_hour": "Latest early snapshot hour (local)",
+          "production_energy_entity": "This unit's production energy counter (optional)",
+          "historical_forecast_entity": "Historical forecast-today energy (optional override)",
+          "energy_counter_type": "Production energy counter type",
+          "historical_forecast_unit": "Unit of Recorder forecast history"
         },
         "data_description": {
           "fall_minutes": "A sustained shortfall closes about 63% of the distance to its target multiplier in this time. Brief clouds have less effect.",
@@ -113,7 +149,17 @@
           "forecast_hours": "All selected day sensors must cover now through this horizon without large gaps. Include later-day sensors as needed.",
           "open_meteo_offset_minutes": "Default +15 matches the HAEO Open-Meteo adapter. Set 0 if your upstream watts timestamps already represent the actual instant. Normalized forecast lists are never shifted.",
           "max_forecast_age_minutes": "Checks the HA entity report timestamp, not the weather model issue time.",
-          "max_sample_gap_minutes": "No learning is inferred across longer gaps or restarts."
+          "max_sample_gap_minutes": "No learning is inferred across longer gaps or restarts.",
+          "daily_enabled": "Off initially. Apply only after enough comparable completed-day pairs exist. Today, tomorrow and later lead-day models learn separately.",
+          "daily_lookback_days": "Bounded archive and Recorder query window. Forecast numeric state history may be shorter than production long-term statistics.",
+          "daily_min_samples": "Daily multiplier stays 1 until this many comparable, complete, unblocked days are available.",
+          "daily_prior_days": "Shrinks the learned adjustment toward 1 while evidence is limited. Larger values are more conservative about changing the forecast.",
+          "daily_similarity_fraction": "Compare target days with similar predicted daily energy; this helps keep accurate sunny days separate from lower-energy cloudy days. It is a proxy, not a measured cloud class.",
+          "daily_capture_hour": "Only the first raw forecast available before this local hour is saved per forecast lead. Set before local sunrise; later revisions cannot replace it.",
+          "production_energy_entity": "Select this unit's daily-reset or lifetime generation counter, in Wh/kWh/MWh. Recorder must have complete hourly sum statistics for daily training.",
+          "historical_forecast_entity": "Normally inferred from the selected Open-Meteo Today sensor. Override with the original forecast-today energy sensor, not a corrected or remaining-energy sensor.",
+          "historical_forecast_unit": "Recorder backfill reads small numeric states. Source assumes the history used the current source unit throughout; choose an explicit unit if needed. New snapshots always use normalized curve energy.",
+          "energy_counter_type": "Daily must reset at local midnight; total is a lifetime counter. A total counter needs Recorder's midnight baseline to show actual-plus-remaining energy today."
         }
       }
     },
@@ -136,7 +182,13 @@
         "name": "Correction status"
       },
       "energy": {
-        "name": "Corrected forecast energy"
+        "name": "Corrected forecast horizon energy"
+      },
+      "daily_factor": {
+        "name": "Daily energy multiplier"
+      },
+      "daily_status": {
+        "name": "Daily calibration"
       }
     },
     "switch": {
@@ -145,6 +197,25 @@
       },
       "learning_enabled": {
         "name": "Learning enabled"
+      },
+      "daily_enabled": {
+        "name": "Daily correction enabled"
+      }
+    }
+  },
+  "selector": {
+    "energy_counter_type": {
+      "options": {
+        "daily": "Daily reset counter",
+        "total": "Lifetime total counter"
+      }
+    },
+    "historical_forecast_unit": {
+      "options": {
+        "source": "Use current source unit (unchanged historical units required)",
+        "Wh": "Wh",
+        "kWh": "kWh",
+        "MWh": "MWh"
       }
     }
   }

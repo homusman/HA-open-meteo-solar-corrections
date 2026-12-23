@@ -1,14 +1,14 @@
-# Solar Forecast Corrections v0.1.0
+# Solar Forecast Corrections v0.2.0
 
-First HACS release for short-term solar forecast correction from each unit's own measured production.
+- Correction multiplier now declares numeric measurement statistics. Its value is the applied current output/raw ratio, with separate daily and residual short-term factors in attributes.
+- Renames the existing energy sensor to **Corrected forecast horizon energy**, clarifying that it sums the rolling configured horizon (48 hours by default).
+- Adds calendar-day **Corrected energy today / tomorrow / in N days** sensors for supplied forecast dates. Today uses measured actual energy plus corrected remaining energy when configured; otherwise the forecast-only basis is explicit. Unknown days are unavailable.
+- Adds optional per-unit production energy counters, historical forecast-today inputs, read-only Recorder backfill and bounded raw early-day forecast snapshots.
+- Adds opt-in daily bias calibration based on comparable completed-day pairs, with recency weighting, a neutral prior, configurable bounds and minimum support. Sunny and cloudy-like daily energy regimes are compared locally, rather than applying one global average bias.
+- Same-day, next-day and later forecast leads learn separately. Historical Today readings cannot reconstruct old Tomorrow forecasts, so later models warm up from new raw snapshots.
+- Short-term learning evaluates the daily-calibrated baseline to avoid double-discounting. Its short projection window remains separate from multi-day calibration.
+- Adds daily multiplier and calibration diagnostics with correlation, sample counts, history availability and guard exclusions.
 
-- Separate unit configuration, evidence, sensors and persistence. No shared weather-bias learner or fallback to another inverter's readings.
-- Configurable downward/upward smoothing, correction fade, evidence expiry, limits, freshness, coverage and timestamp alignment.
-- Optional curtailment/fault inhibit, persistent correction bypass and learning pause.
-- Normalized original/corrected kW forecasts for HAEO, with status, current multiplier, numerical diagnostics and forecast-horizon energy.
-- No network API calls or inverter/battery writes. Forecast arrays are excluded from Recorder attributes; diagnostic downloads omit input identities.
-- Tested release workflow covers numerical behaviour, Home Assistant lifecycle, HACS/hassfest validation and reproducible packaging.
+Daily correction starts **off**. Open Configure, select this unit's production energy counter and counter type, review the inferred/explicit original forecast-today source and history units, then enable daily calibration. Keep the curtailment/fault inhibit configured where appropriate. Complete Recorder hourly sum coverage and early forecast history are required for backfill; missing data is never trained as zero.
 
-Read the [installation and tuning guide](https://github.com/homusman/HA-open-meteo-solar-corrections#readme) before changing HAEO's input. Add today/tomorrow/later-day forecast sensors to cover your chosen horizon. Configure the Solis learning inhibit if MPPT suppression or curtailment is present: low measured output alone cannot identify clouds.
-
-This version improves short-term input responsiveness; daily-energy uncertainty and cloud-motion prediction remain future work. No production installation or hardware commands were performed during development.
+See [the daily-calibration setup guide](https://github.com/homusman/HA-open-meteo-solar-corrections#daily-energy-calibration-v02). No production configuration or inverter commands are applied automatically.
