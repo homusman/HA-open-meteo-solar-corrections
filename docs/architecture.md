@@ -51,3 +51,6 @@ A weighted local ratio model compares similar predicted daily energies within ea
 Calendar-day output entities are independent of the rolling forecast horizon. Today uses measured production so far plus corrected remaining production when its counter is usable; otherwise the forecast-only basis is explicit. Tomorrow and later days require complete supplied curves. Partial/missing days remain unavailable. The former energy entity retains its identity but is labelled forecast-horizon energy. Correction factors declare measurement state class; forecast energy totals are not presented as cumulative production counters.
 
 Additional tests cover cloudy-like versus sunny-like energy regimes, immutable snapshots, exclusion masks, separate leads, day totals, residual correction composition, numeric statistics, Recorder read-only import, counters, archive bounds and 23/25-hour days.
+
+## Calibration evidence UI
+The bundled local custom card reads a versioned, bounded Today-pair attribute from the Daily calibration sensor. DailyArchive.calibration_rows shares eligibility with fit; fits retain full-precision archive values. All forecast and calibration_points arrays are unrecorded attributes. Local hashed static module paths invalidate browser caches; registration uses one lock across entries and waits for frontend setup. No card action calls HA services.

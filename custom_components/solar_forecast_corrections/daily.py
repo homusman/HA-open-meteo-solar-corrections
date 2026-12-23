@@ -262,6 +262,34 @@ class DailyArchive:
                 self.excluded[day] = "Historical curtailment/fault guard on or unknown"
         self.prune(now.astimezone(tz).date(), settings)
 
+    def calibration_rows(self, today, lead=0):
+        """Expose the exact completed-day population used by the daily model."""
+        rows = []
+        for key, snapshot in sorted(self.forecasts.items()):
+            text, saved_lead = key.split(":")
+            if int(saved_lead) != lead or date.fromisoformat(text) >= today:
+                continue
+            predicted, actual = snapshot["predicted"], self.actuals.get(text)
+            reason = self.excluded.get(text)
+            if not reason and actual is None:
+                reason = "Complete production history missing"
+            if not reason and predicted < 0.5:
+                reason = "Forecast below 0.5 kWh"
+            if not reason and actual > predicted * 3:
+                reason = "Production exceeds three times forecast (outlier)"
+            rows.append(
+                {
+                    "date": text,
+                    "predicted_kwh": round(predicted, 6),
+                    "actual_kwh": round(actual, 6) if actual is not None else None,
+                    "included": not bool(reason),
+                    "reason": reason or "",
+                    "captured_at": snapshot["captured_at"],
+                    "origin": snapshot["origin"],
+                }
+            )
+        return rows
+
     def fit(self, target_day, predicted, lead, today, settings):
         result = {
             "factor": 1.0,
@@ -277,14 +305,12 @@ class DailyArchive:
         support = []
         all_pairs = []
         bandwidth = max(0.5, predicted * settings.daily_similarity_fraction)
-        for key, snapshot in self.forecasts.items():
-            text, saved_lead = key.split(":")
-            day = date.fromisoformat(text)
-            if int(saved_lead) != lead or day >= today or text in self.excluded or text not in self.actuals:
+        for row in self.calibration_rows(today, lead):
+            if not row["included"]:
                 continue
-            forecast, actual = snapshot["predicted"], self.actuals[text]
-            if forecast < 0.5 or actual > forecast * 3:
-                continue
+            day = date.fromisoformat(row["date"])
+            snapshot = self.forecasts[f"{row['date']}:{lead}"]
+            forecast, actual = snapshot["predicted"], self.actuals[row["date"]]
             all_pairs.append((forecast, actual))
             distance = (forecast - predicted) / bandwidth
             if abs(distance) > 2:

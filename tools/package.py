@@ -15,7 +15,7 @@ assert manifest["domain"] == DOMAIN
 assert manifest["requirements"] == []
 files = sorted(
     [
-        *(path for path in SOURCE.rglob("*") if path.is_file() and path.suffix in (".py", ".json", ".png")),
+        *(path for path in SOURCE.rglob("*") if path.is_file() and path.suffix in (".py", ".json", ".png", ".js")),
         ROOT / "LICENSE",
     ]
 )

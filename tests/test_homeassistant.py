@@ -115,6 +115,27 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("forecast", recorded)
         warning.assert_not_called()
 
+    async def test_calibration_evidence_is_live_but_excluded_from_recorder(self):
+        from datetime import timedelta
+
+        from homeassistant.util import dt as dt_util
+
+        entry = await self.add_entry()
+        c = entry.runtime_data
+        day = (dt_util.now().date() - timedelta(days=2)).isoformat()
+        c.archive.forecasts[f"{day}:0"] = {"predicted": 12, "captured_at": dt_util.now().isoformat(), "origin": "test"}
+        c.archive.actuals[day] = 8
+        await c.async_refresh()
+        await self.hass.async_block_till_done()
+        state = self.hass.states.get(self.entity_id(entry, "daily_status"))
+        self.assertEqual(state.attributes["calibration_data_version"], 1)
+        self.assertTrue(any(row["date"] == day for row in state.attributes["calibration_points"]))
+        event = Event("state_changed", {"new_state": state})
+        with patch("homeassistant.components.recorder.db_schema._LOGGER.warning") as warning:
+            recorded = json.loads(StateAttributes.shared_attrs_bytes_from_event(event, None))
+        self.assertNotIn("calibration_points", recorded)
+        warning.assert_not_called()
+
     async def test_forecast_outage_removes_stale_output_and_recovers(self):
         entry = await self.add_entry()
         identity = self.entity_id(entry, "corrected")

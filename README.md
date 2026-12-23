@@ -100,3 +100,24 @@ Daily energy sensors follow supplied calendar dates, independently of the rollin
 Daily history is bounded to the chosen window (default 60 days, maximum 180). Curtailment/fault days and unknown historical guard coverage are excluded. Scalar short-term evidence and completed-day evidence are isolated per solar unit. Numeric tuning can be changed without rewriting past raw snapshots; changing sources or snapshot timing resets the affected daily evidence.
 
 See [architecture and test matrix](docs/architecture.md), [operator runbook](docs/operator-runbook.md), and [release notes](docs/release-notes.md).
+
+
+## Solar Daily Calibration card (v0.3)
+
+Bundled with the integration and loaded automatically after a Home Assistant restart. Refresh the browser, edit a dashboard, **Add card → Solar Daily Calibration**, then select the unit's **Daily calibration** sensor in its visual editor. No extra HACS frontend repository or manual resource entry is needed. Use one card per unit, or switch units in the card.
+
+```yaml
+type: custom:solar-calibration-card
+entity: sensor.your_unit_daily_calibration
+title: Goodwe calibration evidence
+```
+
+The scatter plot uses fixed **raw forecast for Today** snapshots against the same day's completed production energy. X is predicted kWh; Y is observed kWh. The dashed diagonal is a perfect forecast. Orange points below it are overestimates; blue points above it are underestimates. Hover, tap, or keyboard-focus a point for its date, energies, signed error, ratio, snapshot timestamp and origin.
+
+The card shows eligible-day count, Pearson correlation, mean signed error (actual minus predicted), and mean absolute error. The lower/middle/higher forecast-energy table splits the forecast range into equal thirds and reports average actual/predicted percentage plus its sample standard deviation in percentage points. Higher standard deviation means more scatter. Small groups are weak evidence; fewer than two days cannot give a sample standard deviation. Low forecast energy is a **cloudiness proxy**, affected by season and shading too, not a measured cloud classification.
+
+All eligible Today pairs appear in the chart, including days outside the current model's similar-energy neighbourhood. The actual calibration also applies forecast similarity, age weighting, minimum support, neutral prior and bounds. Later forecast leads remain separate internally and are not mixed into this Today comparison.
+
+Excluded paired days can be shown in grey. Incomplete days have no fabricated zero and are listed with their reason. The same shared eligibility rules feed the card and model. Today's unfinished production is excluded. Collection/backfill must have matching early raw forecast and complete production energy history; the card cannot reconstruct missing original forecasts. Daily calibration can remain off while you inspect collected evidence.
+
+The bounded training rows are kept in the existing local archive and published only on the Daily calibration sensor. They are explicitly excluded from Recorder attributes, like forecast arrays, to avoid database growth and attribute-size warnings. The card makes no service calls or external network requests.

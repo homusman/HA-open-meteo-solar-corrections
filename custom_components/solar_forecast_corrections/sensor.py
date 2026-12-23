@@ -3,6 +3,7 @@
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .model import energy
@@ -29,7 +30,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class SolarSensor(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
-    _unrecorded_attributes = frozenset({"forecast"})
+    _unrecorded_attributes = frozenset({"forecast", "calibration_points"})
 
     def __init__(self, coordinator, entry, kind):
         super().__init__(coordinator)
@@ -94,6 +95,11 @@ class SolarSensor(CoordinatorEntity, SensorEntity):
         attrs = {"solar_forecast_corrections": DOMAIN, **(data.diagnostics or {})}
         if self.kind == "daily_status":
             attrs["models"] = data.daily_models
+            today = dt_util.now().astimezone(dt_util.get_time_zone(self.hass.config.time_zone)).date()
+            attrs["calibration_data_version"] = 1
+            attrs["calibration_points"] = self.coordinator.archive.calibration_rows(today)
+            attrs["calibration_capture_hour"] = self.coordinator.settings.daily_capture_hour
+            attrs["calibration_lookback_days"] = self.coordinator.settings.daily_lookback_days
         if self.kind == "energy" and data.raw:
             attrs.update(
                 horizon_start=data.raw[0].at.isoformat(),

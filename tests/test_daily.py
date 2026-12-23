@@ -33,6 +33,21 @@ class DailyTests(unittest.TestCase):
         self.a.forecasts[f"{day}:{lead}"] = {"predicted": forecast, "captured_at": START.isoformat(), "origin": "test"}
         self.a.actuals[day.isoformat()] = actual
 
+    def test_card_rows_share_training_eligibility_and_keep_exclusion_reasons(self):
+        for n, (predicted, actual) in enumerate([(10, 6), (10, 40), (0.1, 0), (20, 19), (15, 10)], 1):
+            self.add_pair(DAY - timedelta(days=n), predicted, actual)
+        self.a.excluded[(DAY - timedelta(days=4)).isoformat()] = "Curtailment"
+        del self.a.actuals[(DAY - timedelta(days=5)).isoformat()]
+        self.add_pair(DAY, 10, 6)
+        self.add_pair(DAY - timedelta(days=1), 30, 29, lead=1)
+        rows = self.a.calibration_rows(DAY)
+        self.assertEqual(len(rows), 5)
+        self.assertEqual(sum(row["included"] for row in rows), 1)
+        self.assertEqual(self.a.fit(DAY, 10, 0, DAY, self.s)["samples"], 1)
+        self.assertTrue(any("outlier" in row["reason"] for row in rows))
+        self.assertTrue(any("missing" in row["reason"] for row in rows))
+        self.assertEqual(len(self.a.calibration_rows(DAY, 1)), 1)
+
     def test_cloudy_bias_does_not_reduce_an_accurate_sunny_regime(self):
         for n in range(1, 11):
             self.add_pair(DAY - timedelta(days=n), 10, 6)

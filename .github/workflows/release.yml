@@ -51,6 +51,17 @@ jobs:
         with:
           name: solar-forecast-corrections
           path: dist/*
+  frontend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
   hassfest:
     runs-on: ubuntu-24.04
     steps:
@@ -67,7 +78,7 @@ jobs:
           ignore: description topics
   release:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [test, hassfest, hacs]
+    needs: [test, frontend, hassfest, hacs]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
