@@ -89,7 +89,16 @@ class SolarCoordinator(DataUpdateCoordinator[Result]):
         self._watched = watched
         self._unsubscribe = async_track_state_change_event(self.hass, watched, self._changed)
 
-    async def _changed(self, _event):
+    async def _changed(self, event):
+        inputs = resolve_inputs(self.hass, self.entry)
+        entity_id = event.data.get("entity_id")
+        state = event.data.get("new_state")
+        if entity_id == inputs[BLOCK] or (
+            entity_id == inputs[ACTUAL] and (state is None or state.state in ("unknown", "unavailable"))
+        ):
+            # Break evidence immediately, even if a short inhibit pulse ends
+            # before the coordinator's debounced refresh observes its ON state.
+            self.learner.previous = None
         await self.async_request_refresh()
 
     async def async_stop(self):

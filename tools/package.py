@@ -13,7 +13,7 @@ DIST.mkdir(exist_ok=True)
 manifest = json.loads((SOURCE / "manifest.json").read_text(encoding="utf-8"))
 assert manifest["domain"] == DOMAIN
 assert manifest["requirements"] == []
-files = sorted(path for path in SOURCE.rglob("*") if path.is_file() and path.suffix in (".py", ".json"))
+files = sorted(path for path in SOURCE.rglob("*") if path.is_file() and path.suffix in (".py", ".json", ".png"))
 archive = DIST / f"{DOMAIN}.zip"
 with ZipFile(archive, "w", ZIP_DEFLATED) as output:
     for path in files:

@@ -11,7 +11,7 @@
           "production_entity": "This unit's measured solar production power",
           "learning_block_entity": "Suspend learning when ON (optional)"
         },
-        "data_descriptions": {
+        "data_description": {
           "forecast_entities": "Choose Open-Meteo daily energy sensors with watts attributes, or linear power forecast sensors. Do not combine different solar units.",
           "production_entity": "Gross production in W or kW for this unit only. Do not use grid export or battery power.",
           "learning_block_entity": "ON means curtailed/faulted. An unknown or unavailable guard also pauses learning. Use a binary sensor, switch or input boolean."
@@ -39,7 +39,7 @@
           "max_forecast_gap_minutes": "Largest allowed forecast point gap (minutes)",
           "open_meteo_offset_minutes": "Open-Meteo timestamp offset (minutes)"
         },
-        "data_descriptions": {
+        "data_description": {
           "fall_minutes": "A sustained shortfall closes about 63% of the distance to its target multiplier in this time. Brief clouds have less effect.",
           "rise_minutes": "Time constant when production improves. A larger value avoids reacting strongly to short sunny breaks.",
           "projection_hours": "Correction is strongest now and fades linearly to zero at this lead time. The weather forecast resumes afterward.",
@@ -62,7 +62,7 @@
           "production_entity": "This unit's measured solar production power",
           "learning_block_entity": "Suspend learning when ON (optional)"
         },
-        "data_descriptions": {
+        "data_description": {
           "forecast_entities": "Choose Open-Meteo daily energy sensors with watts attributes, or linear power forecast sensors. Do not combine different solar units.",
           "production_entity": "Gross production in W or kW for this unit only. Do not use grid export or battery power.",
           "learning_block_entity": "ON means curtailed/faulted. An unknown or unavailable guard also pauses learning. Use a binary sensor, switch or input boolean."
@@ -102,7 +102,7 @@
           "max_forecast_gap_minutes": "Largest allowed forecast point gap (minutes)",
           "open_meteo_offset_minutes": "Open-Meteo timestamp offset (minutes)"
         },
-        "data_descriptions": {
+        "data_description": {
           "fall_minutes": "A sustained shortfall closes about 63% of the distance to its target multiplier in this time. Brief clouds have less effect.",
           "rise_minutes": "Time constant when production improves. A larger value avoids reacting strongly to short sunny breaks.",
           "projection_hours": "Correction is strongest now and fades linearly to zero at this lead time. The weather forecast resumes afterward.",

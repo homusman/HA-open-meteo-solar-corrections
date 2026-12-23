@@ -142,7 +142,7 @@ def merge_forecasts(forecasts):
 
 
 def value_at(points, at):
-    index = bisect_right([point.at for point in points], at) - 1
+    index = bisect_right(points, at, key=lambda point: point.at) - 1
     if index < 0 or at > points[-1].at:
         raise ValueError("Forecast does not cover the requested time")
     left = points[index]
