@@ -1,3 +1,76 @@
 # Solar Forecast Corrections
 
-Read-only, per-unit solar forecast correction for Home Assistant and HAEO. Implementation, tests and installation documentation are being prepared.
+**A read-only Home Assistant integration that corrects each solar unit's forecast using that unit's own measured production.** A sustained cloudy-day shortfall gradually reduces the upcoming forecast so HAEO can redistribute battery energy. Brief changes have less influence, and the correction fades back to the original weather forecast further ahead.
+
+Each unit is a separate integration entry and device: Goodwe learns from Goodwe, Solis learns from Solis. There is no cross-unit fallback, shared learned multiplier, charger control, battery dispatch or inverter register writing.
+
+## Install through HACS
+
+1. In HACS, open **Custom repositories** and add `https://github.com/homusman/HA-open-meteo-solar-corrections`, category **Integration**.
+2. Download **Solar Forecast Corrections** and restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration → Solar Forecast Corrections**.
+4. Add one entry for each solar unit. Select its original forecast sensors, its measured production power sensor, and an optional learning-inhibit entity.
+5. Review the correction settings. Inputs can be staged while unavailable; the device shows a waiting/degraded status until usable data arrives.
+
+Requires Home Assistant 2026.1.1 or newer. Release checks cover 2026.1.1 and 2026.12.0. For manual installation, unzip the release archive into `/config/custom_components/solar_forecast_corrections/`, then restart HA. The archive contents belong directly inside that directory.
+
+## Select the right inputs
+
+- For **Open-Meteo**, choose the unit's daily energy forecast sensors that expose a `watts` attribute: today, tomorrow and later days as needed. Their energy state is not used; the power forecast in their attributes is. Do not select the “power now” sensor if it has no forecast attribute.
+- Supply enough days to cover the configured horizon from **now**. A 24-hour horizon generally needs today and tomorrow. A 48-hour horizon generally needs today, tomorrow and day two. Missing days and large gaps make the output unavailable; unknown future solar is never silently replaced with zero.
+- The **production sensor** must be gross solar production for the same unit, in W or kW. Do not use grid export, household load, battery power, or hybrid inverter AC output that includes battery discharge. Match the forecast's physical measurement basis and upstream efficiency settings.
+- Open-Meteo `watts` timestamps use a configurable **+15-minute offset** by default, matching the HAEO Homusman Open-Meteo adapter. Set it to 0 when your upstream version already labels the actual instant. Generic `{forecast: [{time, value}]}` power inputs must use offset-aware timestamps and linear interpolation; those points are not shifted.
+- Each physical production sensor can have one entry. Use **Reconfigure** to change inputs and **Configure** to tune parameters. Entity registry identities keep registered input renames working.
+
+## Curtailment and fault protection
+
+Actual production alone cannot tell a cloud from an inverter that has deliberately stopped MPPT. Bind an optional binary sensor, switch or input boolean that is **ON while learning should be blocked**: curtailment, PV shutdown, an inverter fault, or invalid production telemetry. An unknown/unavailable guard also blocks learning. Each guard belongs to its own unit.
+
+When blocked, no new low-production evidence is learned; any existing correction fades away over its evidence-expiry period. The other unit continues independently. Without a guard, a valid measured zero during a nonzero forecast is treated as real underproduction. Until a known MPPT/control issue is resolved, turn that unit's **Correction enabled** switch off or configure its guard. The integration cannot repair an inverter control fault.
+
+## Entities and HAEO setup
+
+| Entity | Purpose |
+| --- | --- |
+| **Corrected solar forecast** | Main kW sensor with a normalized `forecast` attribute for HAEO |
+| **Original solar forecast** | Same normalized times, upstream values, for comparison |
+| **Correction multiplier** | Current short-term multiplier; 1 means neutral |
+| **Correction status** | Learning, warm-up, low solar, inhibited or unavailable reason |
+| **Corrected forecast energy** | Integral over the configured forecast horizon; not a lifetime counter |
+| **Correction enabled** | Persistent bypass: off publishes the original forecast exactly |
+| **Learning enabled** | Persistent pause: off stops new learning and lets saved evidence expire |
+
+In HAEO, change **each solar element's forecast input** to that unit's **Corrected solar forecast**. Keep the original weather integration installed. The new output is already in HAEO's linear forecast format and kW units, so no additional Open-Meteo time offset or unit conversion should be added. The original normalized forecast can be selected as a graph reference where your card supports it.
+
+This is an input correction, so HAEO's optimiser and retained-plan feasibility evaluation can see the updated production forecast. HAEO's acceptance thresholds and dispatch policy remain separate: a corrected forecast does not itself guarantee that a new plan will be accepted.
+
+## Correction settings
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Shortfall learning time | 10 min | Time constant for a lower actual/forecast ratio. About 63% of a sustained change is learned in one time constant. |
+| Recovery learning time | 30 min | Slower learning toward a higher ratio, reducing reactions to brief sunny breaks. |
+| Correction horizon | 3 h | Full correction now, fading linearly to none at this lead time. |
+| Evidence expiry | 60 min | After valid learning stops, the multiplier fades back to 1 within this period. |
+| Minimum forecast for learning | 0.2 kW | Avoids unstable ratios near darkness or tiny forecasts. |
+| Small-difference deadband | 0.1 kW | Treats smaller discrepancies as neutral evidence. |
+| Lowest / highest learned multiplier | 0.05 / 1.25 | Bounds the learned ratio. Set highest to 1 to allow reductions only. |
+| Maximum corrected output | 0 (off) | Optional physical kW cap while correction is enabled. |
+| Required forecast coverage | 24 h | Output horizon; source sensors must cover it in full. |
+| Maximum production reading age | 5 min | Stale measured power stops learning, rather than becoming zero. |
+| Maximum forecast report age | 120 min | Stale source entities make forecasts unavailable. This checks HA report age, not weather-model issue time. |
+| Longest continuous evidence gap | 5 min | No learning is inferred across a longer gap or a restart. |
+| Largest forecast point gap | 90 min | Rejects holes in the combined source forecast. |
+| Open-Meteo timestamp offset | +15 min | Applied only to upstream `watts` keys. |
+
+Example: expected production is 2 kW and actual stays at 0.6 kW. Their ratio is 0.3. With the default shortfall time constant and minute updates, the learned multiplier is roughly 0.56 after 10 minutes and 0.40 after 20 minutes, approaching 0.3 while the shortfall persists. This is deliberately gradual rather than replacing the forecast with every instantaneous reading.
+
+## Limits, recovery and privacy
+
+- This release addresses **short-term mismatch**. It does not forecast cloud motion, learn daily-energy uncertainty, guarantee an evening battery reserve, or solve tomorrow's weather errors. A clear patch now is not evidence that the whole day will be sunny.
+- A valid zero is different from an unavailable reading. Blocked, missing, stale and low-light samples break the learning chain. New samples are never applied retroactively to an unobserved gap.
+- Recent scalar bias is saved locally per entry. Restarts require fresh observations before learning resumes. Stale, future-dated or corrupt saved evidence is discarded. Changes to the inputs or numeric tuning reset the learned identity.
+- Forecast arrays remain live for HAEO but are excluded from Recorder attributes. There are no growing history archives, API keys, direct provider requests or actuator service calls. Diagnostic downloads contain tuning and numerical health, not entity names, source identifiers or full forecasts.
+- To undo: turn **Correction enabled** off for a true original-forecast pass-through, or select the original input in HAEO. Before removing the integration, restore HAEO's original sources. Delete the unit's integration entry to remove its entities; remove its stored evidence only while HA is stopped if doing a manual full cleanup.
+
+See [architecture and test matrix](docs/architecture.md), [operator runbook](docs/operator-runbook.md), and [release notes](docs/release-notes.md).

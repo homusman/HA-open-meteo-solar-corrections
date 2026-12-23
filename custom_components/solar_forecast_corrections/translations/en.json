@@ -1,0 +1,151 @@
+{
+  "title": "Solar Forecast Corrections",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Solar unit inputs",
+        "description": "Add a separate instance for each solar unit. Production and forecast inputs must describe the same unit. Offline inputs can be configured now.",
+        "data": {
+          "name": "Solar unit name",
+          "forecast_entities": "Forecast sensors for this unit (today, tomorrow, later days)",
+          "production_entity": "This unit's measured solar production power",
+          "learning_block_entity": "Suspend learning when ON (optional)"
+        },
+        "data_descriptions": {
+          "forecast_entities": "Choose Open-Meteo daily energy sensors with watts attributes, or linear power forecast sensors. Do not combine different solar units.",
+          "production_entity": "Gross production in W or kW for this unit only. Do not use grid export or battery power.",
+          "learning_block_entity": "ON means curtailed/faulted. An unknown or unavailable guard also pauses learning. Use a binary sensor, switch or input boolean."
+        }
+      },
+      "parameters": {
+        "title": "Correction parameters",
+        "description": "These defaults smooth short-term cloud errors. They do not predict the whole day or guarantee reserve energy for peak tariffs.",
+        "data": {
+          "enabled": "Correction enabled",
+          "learning_enabled": "Learning enabled",
+          "fall_minutes": "Shortfall learning time (minutes)",
+          "rise_minutes": "Recovery learning time (minutes)",
+          "projection_hours": "Correction horizon (hours)",
+          "bias_expiry_minutes": "Evidence expiry (minutes)",
+          "minimum_forecast_kw": "Minimum forecast for learning (kW)",
+          "deadband_kw": "Ignore small power differences (kW)",
+          "minimum_factor": "Lowest learned multiplier",
+          "maximum_factor": "Highest learned multiplier",
+          "capacity_kw": "Maximum corrected output (kW; 0 disables cap)",
+          "forecast_hours": "Required forecast coverage (hours)",
+          "max_production_age_minutes": "Maximum production reading age (minutes)",
+          "max_forecast_age_minutes": "Maximum forecast entity report age (minutes)",
+          "max_sample_gap_minutes": "Longest continuous evidence gap (minutes)",
+          "max_forecast_gap_minutes": "Largest allowed forecast point gap (minutes)",
+          "open_meteo_offset_minutes": "Open-Meteo timestamp offset (minutes)"
+        },
+        "data_descriptions": {
+          "fall_minutes": "A sustained shortfall closes about 63% of the distance to its target multiplier in this time. Brief clouds have less effect.",
+          "rise_minutes": "Time constant when production improves. A larger value avoids reacting strongly to short sunny breaks.",
+          "projection_hours": "Correction is strongest now and fades linearly to zero at this lead time. The weather forecast resumes afterward.",
+          "bias_expiry_minutes": "If learning stops, the saved correction fades to neutral by this time. Old evidence is not carried through the night.",
+          "minimum_forecast_kw": "Avoid unstable ratios around sunrise, sunset and tiny forecasts.",
+          "deadband_kw": "Differences no greater than this use a neutral multiplier.",
+          "capacity_kw": "Use an appropriate physical output cap in the same measurement domain as your forecast. Disabled correction is a true pass-through.",
+          "forecast_hours": "All selected day sensors must cover now through this horizon without large gaps. Include later-day sensors as needed.",
+          "open_meteo_offset_minutes": "Default +15 matches the HAEO Open-Meteo adapter. Set 0 if your upstream watts timestamps already represent the actual instant. Normalized forecast lists are never shifted.",
+          "max_forecast_age_minutes": "Checks the HA entity report timestamp, not the weather model issue time.",
+          "max_sample_gap_minutes": "No learning is inferred across longer gaps or restarts."
+        }
+      },
+      "reconfigure": {
+        "title": "Solar unit inputs",
+        "description": "Add a separate instance for each solar unit. Production and forecast inputs must describe the same unit. Offline inputs can be configured now.",
+        "data": {
+          "name": "Solar unit name",
+          "forecast_entities": "Forecast sensors for this unit (today, tomorrow, later days)",
+          "production_entity": "This unit's measured solar production power",
+          "learning_block_entity": "Suspend learning when ON (optional)"
+        },
+        "data_descriptions": {
+          "forecast_entities": "Choose Open-Meteo daily energy sensors with watts attributes, or linear power forecast sensors. Do not combine different solar units.",
+          "production_entity": "Gross production in W or kW for this unit only. Do not use grid export or battery power.",
+          "learning_block_entity": "ON means curtailed/faulted. An unknown or unavailable guard also pauses learning. Use a binary sensor, switch or input boolean."
+        }
+      }
+    },
+    "error": {
+      "invalid_inputs": "Select this unit's original forecast and separate measured production sensors. Check format, units and duplicate configuration.",
+      "invalid_settings": "Enter finite values within the shown ranges."
+    },
+    "abort": {
+      "already_configured": "This production sensor already has a correction instance.",
+      "reconfigure_successful": "Inputs updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Correction parameters",
+        "description": "These defaults smooth short-term cloud errors. They do not predict the whole day or guarantee reserve energy for peak tariffs.",
+        "data": {
+          "enabled": "Correction enabled",
+          "learning_enabled": "Learning enabled",
+          "fall_minutes": "Shortfall learning time (minutes)",
+          "rise_minutes": "Recovery learning time (minutes)",
+          "projection_hours": "Correction horizon (hours)",
+          "bias_expiry_minutes": "Evidence expiry (minutes)",
+          "minimum_forecast_kw": "Minimum forecast for learning (kW)",
+          "deadband_kw": "Ignore small power differences (kW)",
+          "minimum_factor": "Lowest learned multiplier",
+          "maximum_factor": "Highest learned multiplier",
+          "capacity_kw": "Maximum corrected output (kW; 0 disables cap)",
+          "forecast_hours": "Required forecast coverage (hours)",
+          "max_production_age_minutes": "Maximum production reading age (minutes)",
+          "max_forecast_age_minutes": "Maximum forecast entity report age (minutes)",
+          "max_sample_gap_minutes": "Longest continuous evidence gap (minutes)",
+          "max_forecast_gap_minutes": "Largest allowed forecast point gap (minutes)",
+          "open_meteo_offset_minutes": "Open-Meteo timestamp offset (minutes)"
+        },
+        "data_descriptions": {
+          "fall_minutes": "A sustained shortfall closes about 63% of the distance to its target multiplier in this time. Brief clouds have less effect.",
+          "rise_minutes": "Time constant when production improves. A larger value avoids reacting strongly to short sunny breaks.",
+          "projection_hours": "Correction is strongest now and fades linearly to zero at this lead time. The weather forecast resumes afterward.",
+          "bias_expiry_minutes": "If learning stops, the saved correction fades to neutral by this time. Old evidence is not carried through the night.",
+          "minimum_forecast_kw": "Avoid unstable ratios around sunrise, sunset and tiny forecasts.",
+          "deadband_kw": "Differences no greater than this use a neutral multiplier.",
+          "capacity_kw": "Use an appropriate physical output cap in the same measurement domain as your forecast. Disabled correction is a true pass-through.",
+          "forecast_hours": "All selected day sensors must cover now through this horizon without large gaps. Include later-day sensors as needed.",
+          "open_meteo_offset_minutes": "Default +15 matches the HAEO Open-Meteo adapter. Set 0 if your upstream watts timestamps already represent the actual instant. Normalized forecast lists are never shifted.",
+          "max_forecast_age_minutes": "Checks the HA entity report timestamp, not the weather model issue time.",
+          "max_sample_gap_minutes": "No learning is inferred across longer gaps or restarts."
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Enter finite values within the shown ranges."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "corrected": {
+        "name": "Corrected solar forecast"
+      },
+      "raw": {
+        "name": "Original solar forecast"
+      },
+      "factor": {
+        "name": "Correction multiplier"
+      },
+      "status": {
+        "name": "Correction status"
+      },
+      "energy": {
+        "name": "Corrected forecast energy"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Correction enabled"
+      },
+      "learning_enabled": {
+        "name": "Learning enabled"
+      }
+    }
+  }
+}

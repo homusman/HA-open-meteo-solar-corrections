@@ -1,0 +1,91 @@
+name: Validate and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solar-corrections-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: '3.13'
+            homeassistant: '2026.1.1'
+          - python: '3.14'
+            homeassistant: '2026.12.0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install test dependencies
+        run: python -m pip install "homeassistant==${{ matrix.homeassistant }}" "ruff==0.14.10"
+      - name: Lint and test numerical model and HA lifecycle
+        run: |
+          python -m ruff check .
+          python -m ruff format --check .
+          python -c "import homeassistant"
+          python -m unittest discover -s tests -v
+          python -m compileall -q custom_components
+      - name: Build and verify reproducible archive
+        run: |
+          python tools/package.py
+          cp dist/solar_forecast_corrections.zip.sha256 /tmp/first.sha256
+          python tools/package.py
+          cmp /tmp/first.sha256 dist/solar_forecast_corrections.zip.sha256
+      - uses: actions/upload-artifact@v4
+        if: matrix.python == '3.13'
+        with:
+          name: solar-forecast-corrections
+          path: dist/*
+  hassfest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: home-assistant/actions/hassfest@master
+  hacs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hacs/action@main
+        with:
+          category: integration
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test, hassfest, hacs]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: solar-forecast-corrections
+          path: dist
+      - name: Publish tested HACS release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(python3 -c 'import json; print(json.load(open("custom_components/solar_forecast_corrections/manifest.json"))["version"])')
+          if gh release view "v${VERSION}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release v${VERSION} already exists; leaving it unchanged"
+          else
+            gh release create "v${VERSION}" dist/* --repo "${{ github.repository }}" \
+              --target "${{ github.sha }}" --title "Solar Forecast Corrections v${VERSION}" \
+              --notes-file docs/release-notes.md --latest
+          fi

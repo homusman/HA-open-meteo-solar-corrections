@@ -1,0 +1,8 @@
+{
+  "name": "Solar Forecast Corrections",
+  "homeassistant": "2026.1.1",
+  "hacs": "2.0.5",
+  "render_readme": true,
+  "zip_release": true,
+  "filename": "solar_forecast_corrections.zip"
+}
