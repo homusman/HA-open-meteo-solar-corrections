@@ -63,6 +63,8 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+          # Optional repository descriptors are intentionally omitted.
+          ignore: description topics
   release:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [test, hassfest, hacs]
