@@ -69,9 +69,9 @@ def daily_options(hass, values, previous=None):
     }
     if saved[COUNTER_TYPE] not in ("daily", "total") or saved["historical_forecast_unit"] not in (
         "source",
-        "Wh",
-        "kWh",
-        "MWh",
+        "wh",
+        "kwh",
+        "mwh",
     ):
         raise ValueError("Invalid energy history settings")
     identities = dict((previous or {}).get("registry_ids", {}))

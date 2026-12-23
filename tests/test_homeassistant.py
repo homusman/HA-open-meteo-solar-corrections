@@ -319,3 +319,11 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(c.archive.actuals), 6)
         self.assertEqual(len(c.archive.forecasts), 6)
         self.assertEqual(c._midnight_counter, 100)
+
+    def test_historical_energy_units_are_accepted_by_options(self):
+        from custom_components.solar_forecast_corrections.config_flow import daily_options
+
+        for unit in ("source", "wh", "kwh", "mwh"):
+            with self.subTest(unit=unit):
+                options = daily_options(self.hass, {"historical_forecast_unit": unit})
+                self.assertEqual(options["historical_forecast_unit"], unit)
